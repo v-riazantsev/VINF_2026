@@ -11,7 +11,7 @@ from org.apache.lucene.analysis.en import EnglishAnalyzer
 from org.apache.lucene.index import DirectoryReader
 from org.apache.lucene.queryparser.flexible.standard import StandardQueryParser
 from org.apache.lucene.queryparser.flexible.standard.config import PointsConfig, StandardQueryConfigHandler
-from org.apache.lucene.search import IndexSearcher
+from org.apache.lucene.search import BooleanClause, BooleanQuery, BoostQuery, IndexSearcher
 from org.apache.lucene.search.similarities import BM25Similarity, ClassicSimilarity
 from org.apache.lucene.store import FSDirectory
 
@@ -19,19 +19,22 @@ from indexer import ALL_FIELD
 from lucene_indexer import DATE_FIELDS, NUMBER_FIELDS
 from search import BM25_B, BM25_K1, print_results
 
+BOOST_FIELDS = {
+    "name": 3.0,            # the satellite's name: most likely the one we look for ('hubble')
+    "purpose": 2.0,         # what it is for ('weather', 'communications')
+    "mission": 2.0,         # what it does ('earth observation', 'navigation')
+    "payload": 1.5,         # what it carries ('telescope', 'radar')
+    "owner": 1.5,           # who runs it ('nasa', 'esa')
+    "manufacturer": 1.5,    # who built it ('boeing', 'spacex')
+    "launch_vehicle": 1.5,  # rocket ('falcon 9', 'soyuz')
+    "launch_site": 1.5,     # where from ('baikonur', 'kennedy')
+}
 
-# Lucene query text -> Lucene query
-# the parser picks the query type from the text:
-#   hubble                        -> TermQuery
-#   "space telescope"             -> PhraseQuery
-#   hubbel~                       -> FuzzyQuery
-#   tele*                         -> PrefixQuery
-#   hubble -status:decayed        -> BooleanQuery
-#   apogee_km:[2000 TO *]         -> DoublePoint range (number field)
-#   launch_date:[19950101 TO 19951231] -> IntPoint range (date field)
-def build_query(text):
+
+# the same parser settings for every part of the query, only the operator between words differs
+def make_parser(operator):
     parser = StandardQueryParser(EnglishAnalyzer())
-    parser.setDefaultOperator(StandardQueryConfigHandler.Operator.AND)
+    parser.setDefaultOperator(operator)
 
     number_format = NumberFormat.getInstance(Locale.ROOT)  # reads '2000' and '0.5' as numbers
     points = HashMap()
@@ -40,8 +43,29 @@ def build_query(text):
     for field in DATE_FIELDS:
         points.put(field, PointsConfig(number_format, Integer.class_))  # indexed as IntPoint (yyyymmdd)
     parser.setPointsConfigMap(points)
+    return parser
 
-    return parser.parse(text, ALL_FIELD)  # words without a field search 'all'
+
+# Lucene query text -> Lucene query
+# the parser picks the query type from the text:
+#   hubble                        -> TermQuery
+#   "space station"               -> PhraseQuery
+#   hubbel~                       -> FuzzyQuery
+#   tele*                         -> PrefixQuery
+#   hubble -status:decayed        -> BooleanQuery
+#   apogee_km:[2000 TO *]         -> DoublePoint range (number field)
+#   launch_date:[19950101 TO 19951231] -> IntPoint range (date field)
+#
+# 'hubble telescope' -> +(+all:hubbl +all:telescop) ((name:hubbl name:telescop)^3.0) ((purpose:hubbl purpose:telescop)^2.0)
+def build_query(text):
+    query = BooleanQuery.Builder()
+    # MUST: which documents match, every word in 'all' (AND), the same as without boost
+    query.add(make_parser(StandardQueryConfigHandler.Operator.AND).parse(text, ALL_FIELD), BooleanClause.Occur.MUST)
+    # SHOULD: not required, only adds score; OR, so every word found in the name counts on its own
+    for field, boost in BOOST_FIELDS.items():
+        bonus = make_parser(StandardQueryConfigHandler.Operator.OR).parse(text, field)
+        query.add(BoostQuery(bonus, boost), BooleanClause.Occur.SHOULD)
+    return query.build()
 
 
 # Lucene document -> dict of its stored values, a missing field gives ''

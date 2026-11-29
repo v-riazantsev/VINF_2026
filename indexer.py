@@ -6,13 +6,12 @@ from collections import Counter
 from tsv_io import read_tsv, write_tsv
 from tokenizer import tokenize
 
-# text columns with their own index, so a query can search one field (manufacturer:hughes, wiki_operator:nasa)
+# text columns with their own index, so a query can search one field (manufacturer:hughes, owner:nasa)
+# name, owner, manufacturer, ... already hold the merged keeptrack and wiki values (join.py)
 TEXT_FIELDS = ["name", "summary", "payload", "bus", "manufacturer", "launch_vehicle", "launch_site",
                "owner", "country", "constellation", "purpose", "mission", "shape", "motor",
                "equipment", "power_system", "adcs", "life_expectancy", "transmitter_frequency",
-               "related_satellites", "major_events",
-               "wiki_name", "wiki_mission_type", "wiki_operator", "wiki_manufacturer", "wiki_bus",
-               "wiki_launch_rocket", "wiki_launch_site", "wiki_orbit_regime", "wiki_mission_duration", "wiki_text"]
+               "related_satellites", "major_events", "mission_duration", "wiki_text"]
 
 # all text fields together, for keywords without a field
 ALL_FIELD = "all"
@@ -23,9 +22,7 @@ DOC_COLUMNS = ["norad_id", "name", "url", "intl_designator", "object_type", "sta
                "launch_date", "age_years",
                "apogee_km", "perigee_km", "inclination_deg", "eccentricity", "period_min",
                "launch_site", "launch_vehicle", "manufacturer", "owner", "country",
-               "dry_mass_kg", "launch_mass_kg",
-               "wiki_url", "wiki_name", "wiki_launch_date", "wiki_decay_date",
-               "wiki_launch_mass_kg", "wiki_dry_mass_kg", "wiki_power_w"]
+               "dry_mass_kg", "launch_mass_kg", "decay_date", "power_w", "wiki_url"]
 
 POSTINGS_COLUMNS = ["field", "term", "df", "tfidf", "bm25", "postings"]
 LENGTHS_COLUMNS = ["norad_id"] + FIELDS

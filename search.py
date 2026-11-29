@@ -15,7 +15,7 @@ BM25_B = 0.75
 FILTER_ALIASES = {"date": "launch_date"}
 
 # columns printed next to each result
-SHOW_COLUMNS = ["object_type", "status", "orbit_class", "launch_date", "wiki_name"]
+SHOW_COLUMNS = ["object_type", "status", "orbit_class", "launch_date"]
 
 COMPARE = {">": operator.gt, "<": operator.lt, ">=": operator.ge, "<=": operator.le}
 
@@ -146,10 +146,24 @@ def print_results(results, docs, filters, method, top, total=None):
     total = len(results) if total is None else total
     columns = SHOW_COLUMNS + [f for f, _, _ in filters if f not in SHOW_COLUMNS]
     print(f"\n[{method}] {total} results" + (f", showing top {top}" if total > top else ""))
-    for i, (doc, score) in enumerate(results[:top], 1):
+    shown = results[:top]
+    if not shown:
+        return
+
+    # width of every column = its longest value among the shown results (at least the column name)
+    widths = {}
+    for c in columns:
+        widths[c] = len(c)
+        for doc, _ in shown:
+            widths[c] = max(widths[c], len(docs[doc][c] or "-"))
+
+    # header once, then only values, so every column starts at the same place
+    header = "  ".join(f"{c:{widths[c]}}" for c in columns)
+    print(f"{'#':>4}  {'norad_id':>8} {'score':>8}  {'name':40}  {header}")
+    for i, (doc, score) in enumerate(shown, 1):
         d = docs[doc]
         score_str = f"{score:8.4f}" if score is not None else "       -"
-        info = " ".join(f"{c}={d[c]}" for c in columns)
+        info = "  ".join(f"{d[c] or '-':{widths[c]}}" for c in columns)  # '-' = no value
         print(f"{i:4}. {doc:>8} {score_str}  {d['name'][:40]:40}  {info}")
 
 

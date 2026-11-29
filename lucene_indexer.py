@@ -17,11 +17,10 @@ EXACT_FIELDS = ["norad_id", "intl_designator", "object_type", "status", "orbit_c
 
 # numbers: DoublePoint for range queries (inclination_deg:[90 TO *]) + StoredField to print the value
 NUMBER_FIELDS = ["apogee_km", "perigee_km", "inclination_deg", "eccentricity", "period_min",
-                 "dry_mass_kg", "launch_mass_kg", "age_years",
-                 "wiki_launch_mass_kg", "wiki_dry_mass_kg", "wiki_power_w"]
+                 "dry_mass_kg", "launch_mass_kg", "age_years", "power_w"]
 
 # dates 'dd.mm.yyyy': IntPoint with yyyymmdd for range queries (24.04.1990 -> 19900424)
-DATE_FIELDS = ["launch_date", "wiki_launch_date", "wiki_decay_date"]
+DATE_FIELDS = ["launch_date", "decay_date"]
 
 # only printed, never searched
 LINK_FIELDS = ["url", "wiki_url"]
